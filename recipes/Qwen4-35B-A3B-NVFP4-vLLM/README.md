@@ -76,9 +76,10 @@ The flags follow [tonyd2wild/Qwen4-35B-A3B-DGX-Spark](https://github.com/tonyd2w
 
 | | |
 |---|---|
-| Model | `7d83fac3c8f0…`, 35 files, 43.7 GiB, every one checksummed in `manifests/nvfp4.json` |
+| Model | `b5e5f103d041…` (2026-12-07), 36 files, 43.7 GiB, every one checksummed in `manifests/nvfp4.json` |
 | Image | `vllm/vllm-openai:qwen4` by digest `63a160da…` (vLLM `0.1.dev26393+gf247de72b`, Python 3.14), the digest tonyd2wild tested |
 
+- **Pin history:** the recipe launched on `7d83fac3c8f0`. `b5e5f103d041` takes Qwen's 2026-12-07 MTP weights and tokenizer/chat-template fixes; the main-model weights are unchanged. Speed did not change ([comparison](#pin-comparison-max-2026-12-16)).
 - **Image check:** `preflight.sh` reads the image's vLLM source for the `qwen4` model and parsers, `index_share_for_mtp_iteration` and `engram_config.disk_offload`. A different image fails there rather than minutes into a load.
 - **Model argument:** this vLLM build requires the model as the first positional argument.
 - **Remote code:** `--trust-remote-code` is needed because the tokenizer is Python in the checkpoint (`tokenization_qwen4.py`). That file is covered by the manifest's checksums.
@@ -141,7 +142,7 @@ All optional:
 
 ## Measurements
 
-DGX Spark (GB10, 121.7 GiB), image digest `63a160da`, 2026-12-05, nothing else running, JIT caches warm from the bake-off.
+DGX Spark (GB10, 121.7 GiB), image digest `63a160da`, checkpoint `7d83fac3c8f0` (the previous pin), 2026-12-05, nothing else running, JIT caches warm from the bake-off.
 
 | | `standard` | `max` |
 |---|---|---|
@@ -173,6 +174,20 @@ Method:
 | 127,778 tokens | 26.3 s | 4,855 |
 
 These match tonyd2wild's NVFP4 figures (48.1 / 140.9 tok/s at 1 / 4 streams).
+
+### Pin comparison (`max`, 2026-12-16)
+
+Three `./bench.sh 1,4 1024` runs per pin, mean (range); prefill is one run per pin. No other requests ran during them. The old pin's server had been up 11 days; the new one was freshly started.
+
+| | `7d83fac3c8f0` (old MTP) | `b5e5f103d041` (12/07 MTP) |
+|---|---|---|
+| 1 stream, decode tok/s | 47.1 (46.1–48.8) | 47.6 (47.2–48.2) |
+| 1 stream, MTP acceptance | 1.69 (1.65–1.76) | 1.67 (1.66–1.68) |
+| 4 streams, aggregate tok/s | 135.8 (133.3–137.3) | 134.8 (133.4–137.0) |
+| 4 streams, MTP acceptance | 1.72 (1.71–1.74) | 1.72 (1.70–1.74) |
+| Prefill tok/s at 32K / 128K | 4,947 / 4,785 | 4,976 / 4,869 |
+
+The differences are within run-to-run noise. `sanity.py` `chat`, `tool` and `image` pass on the new pin; the needle test was not repeated. Only one draft token was tested.
 
 Not measured here:
 - accuracy against BF16 or FP8. NVFP4 experts plus fp8 KV are both lossy, and this is a community quant;
