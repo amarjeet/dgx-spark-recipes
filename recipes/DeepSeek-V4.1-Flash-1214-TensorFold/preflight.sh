@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: MIT
 # Copyright (c) 2026 amarjeet
 #
 # Assert everything start.sh depends on, before a load that takes minutes and

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: MIT
 # Copyright (c) 2026 amarjeet
 #
 # Check out MiaAI-Lab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark at the pinned

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: MIT
 # Copyright (c) 2026 amarjeet
 #
 # Start DeepSeek-V4.1-Flash-1214 through upstream's start.sh: it prepares what
