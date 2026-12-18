@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "repo": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "revision": "1589ebaad349c28fa53ee02584ff0b48c1728522",
+  "total_bytes": 203080551181,
+  "reserve_bytes": 10737418240,
+  "files": [
+    {
+      "path": "config.json",
+      "bytes": 3311,
+      "sha256": "8be45ce0476004a3f529fd896115a4a2e800a129ad2d3ec05b16050f52e21879",
+      "etag": "09917a9139b22d5bf8be52132787f435147b1020",
+      "lfs": false
+    },
+    {
+      "path": "model-00047-of-00048.safetensors",
+      "bytes": 101535150936,
+      "sha256": "d2f2b00b1913d0c508acee1c04051c648ce9dcf4e0328702fc5f0ed4d14dc7bf",
+      "etag": "d2f2b00b1913d0c508acee1c04051c648ce9dcf4e0328702fc5f0ed4d14dc7bf",
+      "lfs": true
+    },
+    {
+      "path": "model-00048-of-00048.safetensors",
+      "bytes": 101537926640,
+      "sha256": "56f2a0e34e77d02ced3a9a25569283b1836dd0480faeb5c26811d9fdb70e9ead",
+      "etag": "56f2a0e34e77d02ced3a9a25569283b1836dd0480faeb5c26811d9fdb70e9ead",
+      "lfs": true
+    },
+    {
+      "path": "model.safetensors.index.json",
+      "bytes": 7470294,
+      "sha256": "defec104573adef334cdd62afa003f4b939dbfdd5b027c1b429b040a6972e05e",
+      "etag": "7c538bca9818b46aadcfd97986417d1848ac1d7f",
+      "lfs": false
+    }
+  ],
+  "_comment": "Only the files tf-dsv41-engram-pack reads: the two Engram shards (layers 1 and 14) plus config and index."
+}
