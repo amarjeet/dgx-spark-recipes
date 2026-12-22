@@ -45,9 +45,28 @@ UPSTREAM_DIR="${UPSTREAM_DIR:-${SRC_ROOT}/DeepSeek-V4.1-Flash-1214-One-DGX-Spark
 
 # --- weights -------------------------------------------------------------------
 
-MODEL_ID="Mia-AiLab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark"
-MODEL_REVISION="${MODEL_REVISION:-79cfc0c795b7a4035e0ea4f74bc79d8fd47cb7a0}"
-MANIFEST="${EXPERIMENT_DIR}/manifests/model.json"
+# Which of Mia's two 1.55 bpw checkpoints, as upstream's DERISKED flag:
+#   1 (default here): quantized from Blackfrost-Research's DERISKED-FP8, a
+#     weight-modified DeepSeek-V4.1-Flash-1214 (no fine-tuning data) aimed at
+#     cybersecurity work
+#   0: quantized from DeepSeek's own release
+# Both are served as deepseek-v4.1-flash on the same port, so clients need no
+# change; /v1/models does not say which one is loaded (status.sh does).
+# Same size, same DSpark and vision parts, same Engram tables. Each gets its own
+# weights view and, since upstream keys its caches by that view's name, its own
+# ~108 GiB fast-load copy.
+DERISKED="${DERISKED:-1}"
+case "${DERISKED}" in
+  1) MODEL_ID="Mia-AiLab/DeepSeek-V4.1-Flash-1214-DERISKED-One-DGX-Spark"
+     MODEL_REVISION="${MODEL_REVISION:-2f1d3c7b0bf13c9bdac6915864c37c87e10e6766}"
+     MANIFEST="${EXPERIMENT_DIR}/manifests/model-derisked.json"
+ ;;
+  0) MODEL_ID="Mia-AiLab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark"
+     MODEL_REVISION="${MODEL_REVISION:-79cfc0c795b7a4035e0ea4f74bc79d8fd47cb7a0}"
+     MANIFEST="${EXPERIMENT_DIR}/manifests/model.json"
+ ;;
+  *) printf 'error: DERISKED must be 0 or 1 (got: %s)\n' "${DERISKED}" >&2; exit 2 ;;
+esac
 # The Engram tables (layers 1 and 14) are not in Mia's pack: upstream reads
 # them from DeepSeek's own release and packs them for one rank.
 ENGRAM_ID="deepseek-ai/DeepSeek-V4.1-Flash-1214"
@@ -64,7 +83,7 @@ ENGRAM_SNAPSHOT="$(snapshot_dir "${ENGRAM_ID}" "${ENGRAM_REVISION}")"
 # of HARD links to the blobs instead: the same inodes, zero extra bytes, and
 # the hub cache stays the one copy. Deleting the hub entry alone then frees
 # nothing; remove the view as well (download.sh --prune-engram does both).
-MODEL_VIEW="${MODEL_VIEW:-${DGX_SPARK_ROOT}/base-models/DeepSeek-V4.1-Flash-1214-One-DGX-Spark-${MODEL_REVISION:0:8}}"
+MODEL_VIEW="${MODEL_VIEW:-${DGX_SPARK_ROOT}/base-models/${MODEL_ID#*/}-${MODEL_REVISION:0:8}}"
 ENGRAM_VIEW="${ENGRAM_VIEW:-${DGX_SPARK_ROOT}/base-models/DeepSeek-V4.1-Flash-1214-engram-${ENGRAM_REVISION:0:8}}"
 # Written by upstream's packer, read at every start. Once it exists the raw
 # Engram shards (189 GiB) are no longer needed.
@@ -113,7 +132,7 @@ select_profile() {
 # What upstream's scripts/config.sh needs to serve these pinned weights from
 # this layout. Called by every script that runs one of upstream's.
 upstream_env() {
-  export TP=1 DERISKED=0 AUTO_DOWNLOAD=0
+  export TP=1 DERISKED AUTO_DOWNLOAD=0
   export MODEL_REPO="${MODEL_ID}" MODEL_DIR="${MODEL_VIEW}"
   export ENGRAM_ID ENGRAM_REVISION ENGRAM_SOURCE_DIR="${ENGRAM_VIEW}"
   export HF_CACHE="${HF_HOME}"
