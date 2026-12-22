@@ -17,6 +17,7 @@
 # Any of upstream's knobs can be set in the environment (DRAFTS=0,
 # PARALLEL=2, CONTEXT=..., API_KEY=1, ...; see its scripts/config.sh).
 #   HOST=0.0.0.0 ./start.sh   listen on every interface (no API key by default)
+#   DERISKED=0 ./start.sh     DeepSeek's own weights instead of the DERISKED ones
 #   DRY_RUN=1 ./start.sh      print the docker command, start nothing
 set -euo pipefail
 source "$(dirname "$(readlink -f "$0")")/profiles.sh"
@@ -30,8 +31,8 @@ upstream_env
 if [[ "${DRY_RUN:-0}" != 1 ]]; then
   "${EXPERIMENT_DIR}/preflight.sh" "${PROFILE}"
   mkdir -p "${OUT_DIR}"
-  printf 'profile=%s\ncontext=%s\nvision=%s\nhost=%s\nport=%s\nstarted=%s\n' \
-    "${PROFILE}" "${CONTEXT}" "${VISION}" "${HOST}" "${PORT}" "$(date -Is)" >"${OUT_DIR}/state"
+  printf 'profile=%s\nderisked=%s\nmodel=%s@%s\ncontext=%s\nvision=%s\nhost=%s\nport=%s\nstarted=%s\n' \
+    "${PROFILE}" "${DERISKED}" "${MODEL_ID}" "${MODEL_REVISION:0:12}" "${CONTEXT}" "${VISION}" "${HOST}" "${PORT}" "$(date -Is)" >"${OUT_DIR}/state"
 fi
 cd "${UPSTREAM_DIR}"
 exec ./start.sh "${ARGS[@]}"
