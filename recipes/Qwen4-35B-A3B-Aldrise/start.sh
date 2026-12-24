@@ -5,8 +5,8 @@
 #
 #   ./start.sh [restart] [native|vision]
 #
-#   ./start.sh                   native: C++ server, host processes, text only
-#   ./start.sh vision            Python server, containers, text + images
+#   ./start.sh                   native: C++ server, host processes
+#   ./start.sh vision            Python server, containers
 #   ./start.sh restart vision    replace whichever profile is running
 #   DRY_RUN=1 ./start.sh vision  print the two commands, start nothing
 #
@@ -61,6 +61,7 @@ ENGINE=(taskset -c "${CPUS}" "${BIN}/q4_engine"
   --gdn-treewy --ple-4bit "${CAL}/q4_ple_4bit_tp1.bin" --disagg-nvfp4-prefill --moe-qtip-safe25b
   --moe-qtip-w13 "${CAL}/${W13}" --moe-qtip-w2 "${CAL}/${W2}"
   --judge-max-bridges 0 --l2-pin --cuda-graph --rsm standard
+  --batch-ecap "${BATCH_ECAP}" --batch-ecap-outer "${BATCH_ECAP_OUTER}"
   --dspark16-3bit --dspark-bs 24 --tree-mode dtfork
   --sam-lib "${BIN}/libdual_sam_v2.so" --sam-bypass-m 160 --sam-min-match 9
   --template-sam-corpus "${CAL}/q4_slot_sam_corpus_v4_clean.ssam3"
@@ -70,6 +71,7 @@ ENGINE=(taskset -c "${CPUS}" "${BIN}/q4_engine"
   --dspark-pool "cpp=${D}_deep_98k_q3,web=${D}_webpy_98k_q3,py=${D}_webpy_98k_q3,prose=${D}_think_98k_q3,go=${D}_go_98k_q3"
   --tree-m 16 --sam-graft-min-match 3 --template-sam-bypass-run 10 --template-sam-bypass-m 24)
 (( MOE_DECODE_THINKING_ONLY )) && ENGINE+=(--moe-decode-thinking-only)
+(( HOT32K )) && ENGINE+=(--lm-pass1-1bit --lm-hot-vocab "${CAL}/vocab_q4_32768_hot.bin")
 ENGINE+=(--ipc-sock "${SOCK}")
 HTTP_ARGS=(--ipc-sock "${SOCK}" --tokenizer "${MODEL}" --max-ctx "${MAX_CTX}"
   --served-model-name "${SERVED_MODEL_NAME}" --default-rsm standard --max-batch "${MAX_BATCH}"

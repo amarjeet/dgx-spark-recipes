@@ -11,7 +11,7 @@ Sampling is explicit (temperature 1.0, top_p 0.95, top_k 20) unless a test says 
   bench.py prefill     fresh prompts of 32K and 128K tokens, then each again (prefix cache)
   bench.py needle N    a fact at mid-depth of an N-token prompt
   bench.py turns       a 12-turn coding chat: reasoning kept, loops, stray Chinese
-  bench.py checks      arithmetic, logic, tool call and (if supported) image
+  bench.py checks      arithmetic, logic, tool calls (whole and streamed) and (if supported) images
 
 Env: BASE (http://127.0.0.1:$PORT), PORT (8017), MODEL (qwen4-35b-a3b), OUT (jsonl, appended)
 """
@@ -185,8 +185,9 @@ def turns():
          cjk=cjk_count(rows), seconds=round(rows[-1]["end"] - rows[0]["t0"]))
 
 
-def png(rgb, size=256):
-    raw = b"".join(bytes([0]) + bytes(rgb) * size for _ in range(size))
+def png(rgb, right=None, size=256):
+    half = size // 2
+    raw = b"".join(bytes([0]) + bytes(rgb) * half + bytes(right or rgb) * half for _ in range(size))
     def chunk(t, d):
         return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
     magic = bytes([137, 80, 78, 71, 13, 10, 26, 10])
@@ -227,6 +228,29 @@ def checks():
         except (IndexError, KeyError, ValueError):
             pass
     emit(test="tool_calls", right=good, of=5)
+    good, leaked = 0, 0
+    for city in ("Atlanta", "Oslo", "Nairobi", "Lima", "Osaka"):
+        name, args, text, finish = "", "", "", None
+        with call("/v1/chat/completions", {"model": MODEL, "messages": user(f"What's the weather in {city} right now, in Celsius?"), "tools": tools,
+                                           "stream": True, "max_tokens": 1024, "chat_template_kwargs": {"reasoning_effort": "low"}, **SAMPLED}) as r:
+            for raw in r:
+                line = raw.decode().strip()
+                if not line.startswith("data:") or line[5:].strip() == "[DONE]":
+                    continue
+                for ch in json.loads(line[5:]).get("choices", []):
+                    d = ch.get("delta", {})
+                    text += d.get("content") or ""
+                    finish = ch.get("finish_reason") or finish
+                    for tc in d.get("tool_calls") or []:
+                        name += tc.get("function", {}).get("name") or ""
+                        args += tc.get("function", {}).get("arguments") or ""
+        leaked += "tool_call" in text
+        try:
+            a = json.loads(args)
+            good += name == "get_weather" and finish == "tool_calls" and city.lower() in a["city"].lower() and a["unit"] == "c"
+        except (KeyError, ValueError):
+            pass
+    emit(test="tool_calls_streamed", right=good, of=5, markup_in_content=leaked)
     good, note = 0, ""
     for name, rgb in (("red", (220, 20, 20)), ("green", (20, 170, 40)), ("blue", (20, 40, 220)), ("yellow", (245, 225, 20))):
         part = {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(png(rgb)).decode()}}
@@ -237,6 +261,17 @@ def checks():
             note = f"HTTP {exc.code}: {exc.read().decode()[:120]}"
             break
     emit(test="image", right=good, of=4, note=note)
+    if note:
+        return
+    good = 0
+    colours = {"red": (220, 20, 20), "green": (20, 170, 40), "blue": (20, 40, 220), "yellow": (245, 225, 20)}
+    pairs = [(a, b) for a in colours for b in colours if a != b]
+    for a, b in pairs:
+        part = {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(png(colours[a], colours[b])).decode()}}
+        r = chat([{"role": "user", "content": [part, {"type": "text", "text": "What colour is the left half, and what colour is the right half? Reply as: left, right."}]}])
+        said = re.findall("|".join(colours), r["content"].lower())
+        good += said[:2] == [a, b]
+    emit(test="image_halves", right=good, of=len(pairs))
 
 
 if __name__ == "__main__":

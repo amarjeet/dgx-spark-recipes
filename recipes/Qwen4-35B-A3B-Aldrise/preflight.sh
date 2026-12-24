@@ -22,7 +22,7 @@ else bad 'engine not built (run: ./build.sh)'; fi
 
 if [[ ! -d "$(model_dir)" ]]; then bad 'pinned checkpoint not in the HF cache (run: ./download.sh)'
 elif ! verify_sidecars; then bad 'sidecars missing or corrupt (run: ./download.sh)'
-elif out="$(python3 -B "${FORK_DIR}/scripts/check_v8_assets.py" 0 "${W13}" "${W2}" "${QUANT_CAL}" "${HF_HOME}/hub" "$(model_dir)" 0 2>&1)"; then
+elif out="$(python3 -B "${FORK_DIR}/scripts/check_v8_assets.py" "${HOT32K}" "${W13}" "${W2}" "${QUANT_CAL}" "${HF_HOME}/hub" "$(model_dir)" 0 2>&1)"; then
   ok "sidecars sha256 verified; ${out}"
 else bad "${out}"; fi
 
