@@ -22,9 +22,9 @@ QUANT_CAL="${QUANT_CAL:-${HOME}/.cache/aldrise/v8/quant_cal}"
 SRC_ROOT="${SRC_ROOT:-${HOME}/src}"
 OUT_DIR="${OUT_DIR:-${XDG_STATE_HOME:-${HOME}/.local/state}/dgx-spark-recipes/${EXPERIMENT_NAME}}"
 
-# --- engine (pinned commit; V8.2 has no release tag) --------------------------
+# --- engine (pinned commit; tag v8.3.1) ----------------------------------------
 FORK_REPO="${FORK_REPO:-https://github.com/Aldrise/aldrise-qwen4-spark.git}"
-FORK_COMMIT="${FORK_COMMIT:-4879161e17368b2859dd166d37a1252c521b864a}"
+FORK_COMMIT="${FORK_COMMIT:-4fb6cde15ec3935744b2760e00cbd273bfcbf9da}"
 FORK_DIR="${FORK_DIR:-${SRC_ROOT}/aldrise-qwen4-spark-${FORK_COMMIT:0:7}}"
 BIN_DIR="${BIN_DIR:-${FORK_DIR}/build}"
 CUDA_PATH="${CUDA_PATH:-/usr/local/cuda}"
@@ -39,8 +39,8 @@ SIDECAR_MANIFEST="${EXPERIMENT_DIR}/manifests/sidecars.json"
 MOE_VARIANT="${MOE_VARIANT:-osaq295}"
 
 # --- serving -------------------------------------------------------------------
-# Localhost by default: no API key, any web origin is allowed, and the vision
-# server opens whatever URL or path an image part names.
+# Localhost by default: no API key, any web origin is allowed, and both servers
+# open whatever URL or path an image part names.
 HOST="${HOST:-127.0.0.1}"
 PORT="${PORT:-8017}"
 SERVED_MODEL_NAME="${SERVED_MODEL_NAME:-qwen4-35b-a3b}"
@@ -54,6 +54,11 @@ KV_DTYPE="${KV_DTYPE:-fp8}"
 MOE_DECODE_TOPK="${MOE_DECODE_TOPK:-12}"
 MOE_DECODE_THINKING_ONLY="${MOE_DECODE_THINKING_ONLY:-$(( MOE_DECODE_TOPK == 12 ))}"
 DENSE_KEEP_OUT="${DENSE_KEEP_OUT:-0}"
+# 1-bit first pass over the LM head plus a 32K hot vocabulary (upstream's default since V8.3).
+HOT32K="${HOT32K:-1}"
+# Expert cap while two or more streams decode; one stream is not affected.
+BATCH_ECAP="${BATCH_ECAP:-36}"
+BATCH_ECAP_OUTER="${BATCH_ECAP_OUTER:-4}"
 
 # vision profile only: the runtime image, the digest the vLLM recipe pins.
 IMAGE="${IMAGE:-vllm/vllm-openai@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286}"
@@ -72,7 +77,7 @@ STATE_FILE="${OUT_DIR}/running.env"              # PROFILE, RUNTIME_DIR, pids (n
 DEFAULT_PROFILE="native"
 
 # select_profile NAME
-#   native   C++ HTTP server, two host processes, text only
+#   native   C++ HTTP server, two host processes, text + images
 #   vision   Python HTTP server, two containers, text + images
 select_profile() {
   PROFILE="${1:-${DEFAULT_PROFILE}}"
@@ -92,6 +97,7 @@ select_profile() {
     *) printf 'error: KV_DTYPE is fp8 or bf16\n' >&2; return 2 ;;
   esac
   [[ "${MOE_DECODE_TOPK}" == 8 || "${MOE_DECODE_TOPK}" == 12 ]] || { printf 'error: MOE_DECODE_TOPK is 8 or 12\n' >&2; return 2; }
+  [[ "${HOT32K}" == 0 || "${HOT32K}" == 1 ]] || { printf 'error: HOT32K is 0 or 1\n' >&2; return 2; }
   [[ "${DENSE_KEEP_OUT}" =~ ^[0-5]$ ]] || { printf 'error: DENSE_KEEP_OUT is 0 to 5\n' >&2; return 2; }
 }
 
