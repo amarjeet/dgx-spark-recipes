@@ -22,9 +22,9 @@ QUANT_CAL="${QUANT_CAL:-${HOME}/.cache/aldrise/v8/quant_cal}"
 SRC_ROOT="${SRC_ROOT:-${HOME}/src}"
 OUT_DIR="${OUT_DIR:-${XDG_STATE_HOME:-${HOME}/.local/state}/dgx-spark-recipes/${EXPERIMENT_NAME}}"
 
-# --- engine (pinned commit; tag v8.3.1) ----------------------------------------
+# --- engine (pinned commit; tag v8.3.2) ----------------------------------------
 FORK_REPO="${FORK_REPO:-https://github.com/Aldrise/aldrise-qwen4-spark.git}"
-FORK_COMMIT="${FORK_COMMIT:-4fb6cde15ec3935744b2760e00cbd273bfcbf9da}"
+FORK_COMMIT="${FORK_COMMIT:-8045b3b11bb60443286d75cf0e765f006b950541}"
 FORK_DIR="${FORK_DIR:-${SRC_ROOT}/aldrise-qwen4-spark-${FORK_COMMIT:0:7}}"
 BIN_DIR="${BIN_DIR:-${FORK_DIR}/build}"
 CUDA_PATH="${CUDA_PATH:-/usr/local/cuda}"

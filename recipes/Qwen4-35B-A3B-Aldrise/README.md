@@ -1,9 +1,9 @@
 # Qwen4-35B-A3B · ALDRISE engine · native or vision
 
-[Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) on [ALDRISE](https://github.com/Aldrise/aldrise-qwen4-spark) V8.3.1, a CUDA engine written for this one model on this one GPU.
+[Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) on [ALDRISE](https://github.com/Aldrise/aldrise-qwen4-spark) V8.3.2, a CUDA engine written for this one model on this one GPU.
 It uses the same checkpoint as [`Qwen4-35B-A3B-NVFP4-vLLM`](../Qwen4-35B-A3B-NVFP4-vLLM/), plus 34.3 GiB of ALDRISE sidecars: re-quantized experts, a 4-bit n-gram table and four draft models.
 
-**Status: runs on this host.** Both profiles were measured here on 2026-12-24, and the vLLM recipe on 2026-12-17, with the same speed tests.
+**Status: runs on this host.** Both profiles were measured here on 2026-12-27, and the vLLM recipe on 2026-12-17, with the same speed tests.
 
 ## Run
 
@@ -29,35 +29,39 @@ Both run the same engine binary and flags, on the same port (8017) and model nam
 
 ## Measurements
 
-DGX Spark (GB10, 121.7 GiB), nothing else on the GPU. Engine commit `4fb6cde15ec3`, checkpoint `b5e5f103d041`, `osaq295` experts, fp8 KV, 2026-12-24.
-V8.2 is this recipe's previous pin (`vision` profile), measured the same day. vLLM is the `max` profile of the sibling recipe, 2026-12-17.
+DGX Spark (GB10, 121.7 GiB), nothing else on the GPU. Engine commit `8045b3b11bb6`, checkpoint `b5e5f103d041`, `osaq295` experts, fp8 KV, 2026-12-27.
+V8.3.1 is this recipe's previous pin (`vision` profile): decode measured the same day, the rest on 2026-12-24. vLLM is the `max` profile of the sibling recipe, 2026-12-17.
 One run each. Replies are capped at 1,024 tokens, `reasoning_effort: low`; sampled means temperature 1.0.
 
-| | vLLM `max` | V8.2 | `native` | `vision` |
+| | vLLM `max` | V8.3.1 | `native` | `vision` |
 |---|---|---|---|---|
-| Decode, prose, 1 stream, sampled (mean of 4 prompts) | 47.3 tok/s | 121.2 | 118.4 | 127.7 |
-| Decode, code, 1 stream, sampled | 51.7 tok/s | 206.6 | 176.4 | 179.7 |
-| Decode, prose, 1 stream, greedy | 48.6 tok/s | 132.4 | 145.7 | 146.3 |
-| Decode, code, 1 stream, greedy | – | 195.6 | 205.6 | 206.7 |
-| Decode, 4 streams, aggregate | 133.7 tok/s | 216.7 | 251.2 | 258.1 |
-| Decode, 8 streams, aggregate | 129.8 (4 ran, 4 queued) | 307.1 | 367.4 | 373.6 |
-| Prefill, 32K | 4,305 tok/s, 7.4 s | 14,615, 2.2 s | 16,787, 1.9 s | 17,056, 1.9 s |
-| Prefill, 128K | 4,197 tok/s, 30.6 s | 14,674, 8.7 s | 17,459, 7.3 s | 17,456, 7.3 s |
+| Decode, prose, 1 stream, sampled (mean of 4 prompts) | 47.3 tok/s | 119.9 | 123.8 | 121.8 |
+| Decode, code, 1 stream, sampled | 51.7 tok/s | 181.2 | 162.5 | 166.7 |
+| Decode, prose, 1 stream, greedy | 48.6 tok/s | 149.5 | 148.7 | 149.6 |
+| Decode, code, 1 stream, greedy | – | 210.6 | 209.7 | 211.1 |
+| Decode, 4 streams, aggregate | 133.7 tok/s | 275.2 | 278.3 | 264.3 |
+| Decode, 8 streams, aggregate | 129.8 (4 ran, 4 queued) | 396.8 | 347.9 (one reply ended early) | 388.1 |
+| Prefill, 32K | 4,305 tok/s, 7.4 s | 17,056, 1.9 s | 16,271, 2.0 s | 16,938, 1.9 s |
+| Prefill, 128K | 4,197 tok/s, 30.6 s | 17,456, 7.3 s | 17,397, 7.4 s | 17,510, 7.3 s |
 | Same 128K prompt again (prefix cache) | 0.46 s | 0.01 s | 0.01 s | 0.01 s |
-| Needle, 200K | pass, 49.1 s | pass, 14.0 s (12-17) | pass, 11.7 s | pass, 11.8 s |
-| Needle, ~1M | pass, 321 s (2026-12-05) | pass, 91.6 s (12-17, `native`) | pass, 67.8 s | not run |
-| 12-turn coding chat, mean decode | 47.9 tok/s | 170.6 (12-17) | 188.4, 202.9 | 185.2 |
+| Needle, 200K | pass, 49.1 s | pass, 11.8 s | not run | pass, 11.7 s |
+| Needle, ~1M | pass, 321 s (2026-12-05) | pass, 67.8 s (`native`) | not run | not run |
+| 12-turn coding chat, mean decode | 47.9 tok/s | 185.2 | not run | 132.3 (shared with other traffic) |
 | Arithmetic and word problems, greedy | 30/30 | 30/30 | 30/30 | 30/30 |
 | Tool calls, whole / streamed | 35/35 / – | 5/5 / 5/5 | 5/5 / 5/5 | 5/5 / 5/5 |
 | Images: one colour / left and right colours | 4/4 / – | 4/4 / 12/12 | 4/4 / 12/12 | 4/4 / 12/12 |
-| Ready after | 66 s | 129 s (12-17) | 120 s | 139 s |
-| Lowest MemAvailable seen | 41 GiB | 35 GiB | 42 GiB (after the 1M prompt) | 49 GiB |
+| Ready after | 66 s | 139 s | 117 s | 128 s |
 
-- **Against V8.2:** prefill is 15 to 19% faster, 8 streams about 20% faster, and greedy decode 5 to 11% faster. Sampled code was slower in these runs (four prompts, which range from 137 to 240 tok/s by sampling luck).
+- **Against V8.3.1:** greedy decode and prefill are unchanged. Sampled code was 8 to 10% slower, from four prompts that range from 126 to 239 tok/s.
 - **The two profiles decode alike.** Their greedy speeds match within 1%.
-- **V8.2's 35 GiB** was seen after two days of use and during a build, so it does not compare directly.
-- **Long replies are normal here.** In the 12-turn chat 4 to 7 replies hit the 8,192-token cap, and one was all reasoning with no answer. vLLM did the same (5 and 1). No loops and no lost reasoning.
 - **vLLM at 8 streams:** `max` admits 4. Its `standard` profile measured 207 tok/s at 8, on a different prompt set.
+- **Long replies are normal here.** In the 12-turn chat 5 replies hit the 8,192-token cap, and one was all reasoning with no answer. V8.3.1 and vLLM did the same. No loops, no lost reasoning, no Chinese characters. Other clients were using the server, so its speed does not compare.
+- **Memory:** the lowest MemAvailable seen was 45.6 GiB (`vision`).
+
+### Why V8.3.2: the V8.3.1 abort
+
+V8.3.1 aborted here after 29 hours with `W19 failed stochastic audit`: a request ended with no sampled rows, and the check expected at least one. Upstream ties this to a client hanging up beside a long prefill. The HTTP server stays up when the engine dies, so the port answers while every request fails.
+V8.3.2 drops that condition. The abort was not reproduced on demand: V8.3.1 also survived 169 client disconnects beside long prompts, as V8.3.2 did 240. Nothing restarts a dead engine; use `./start.sh restart`.
 
 ### Stray Chinese characters
 
@@ -68,7 +72,7 @@ English replies sometimes contain a Chinese word. The same 96 long prompts (high
 | 8 at once | 10 of 64 | 1 of 64 |
 | One at a time | 2 of 32 | 1 of 32 |
 
-It is rarer in V8.3.1, not gone: one of the two `native` 12-turn chats had 6 characters. vLLM also produced one, in a greedy run.
+Not repeated on V8.3.2. It is rarer in V8.3.1, not gone: one of the two `native` 12-turn chats had 6 characters. vLLM also produced one, in a greedy run.
 
 **Not measured:** accuracy on real benchmarks or against BF16. The 30 problems are easy and every server scores full marks, so they show the engine is not broken, not that its harder expert compression is free. Agent sessions longer than 12 turns, real photos, and `osaq10`, `mip1` and `bf16` settings were not run either.
 
@@ -94,7 +98,7 @@ Both servers open whatever an image part names: any URL (including services on t
 
 | | |
 |---|---|
-| Engine | `4fb6cde15ec3` (tag `v8.3.1`), built in `~/src/aldrise-qwen4-spark-4fb6cde` |
+| Engine | `8045b3b11bb6` (tag `v8.3.2`), built in `~/src/aldrise-qwen4-spark-8045b3b` |
 | Checkpoint | `RadixArk/Qwen4-35B-A3B-NVFP4` @ `b5e5f103d041`, `manifests/nvfp4.json` |
 | Sidecars | `ALDRISE/Qwen4-35B-A3B-ALDRISE-SM121` @ `c3ec3195aad0`, `manifests/sidecars.json` |
 | Image (`vision`) | `vllm/vllm-openai@sha256:63a160da…` |
