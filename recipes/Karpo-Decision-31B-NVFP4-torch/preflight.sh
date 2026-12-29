@@ -61,7 +61,7 @@ elif (( avail >= need )); then
   ok "fits: at least $(human_bytes "$(( avail - $(budget_bytes) ))") would remain"
 else
   bad "needs $(human_bytes "${need}") available, have $(human_bytes "${avail}")"
-  printf '        free memory first, or lower both limits: MAX_LENGTH=8192 GPU_CAP_GIB=23 ./start.sh\n'
+  printf '        free memory first, or lower both limits: MAX_LENGTH=16384 GPU_CAP_GIB=26 ./start.sh\n'
 fi
 
 printf '\ntenancy\n'

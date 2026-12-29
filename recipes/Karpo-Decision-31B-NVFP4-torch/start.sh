@@ -14,7 +14,7 @@
 # Usage:
 #   ./start.sh
 #   HOST=0.0.0.0 ./start.sh                          # LAN; there is no API key
-#   MAX_LENGTH=8192 GPU_CAP_GIB=23 ./start.sh        # smaller footprint
+#   MAX_LENGTH=16384 GPU_CAP_GIB=26 ./start.sh       # smaller footprint
 set -euo pipefail
 
 case "${1:-}" in
