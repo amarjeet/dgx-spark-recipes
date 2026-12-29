@@ -24,7 +24,8 @@ were measured on the machine described there.
 | [`DeepSeek-V4.1-Flash-1214-TensorFold`](recipes/DeepSeek-V4.1-Flash-1214-TensorFold/) | [Mia-AiLab/DeepSeek-V4.1-Flash-1214-DERISKED-One-DGX-Spark](https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1214-DERISKED-One-DGX-Spark) by default (`DERISKED=0`: [the stock one](https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark)), EXL3 mul1 quants of [deepseek-ai/DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214), plus that checkpoint's Engram shards | TensorFold Zig engine + Mia's 102 patches, built locally, `TP=1` | EXL3 1.55 bpw, 108.6 GiB + 189 GiB Engram shards (packed once into `~/.cache/dsv41-tensorfold`) | Port of [MiaAI-Lab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark](https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark). Profiles `text` and `vision` (512K, 4 slots, DSpark drafts) and `full` (1M, needs spark-attic and sudo host setup, not run here). Measured here: **38.6 tok/s single-stream decode, 58 / 81 aggregate at 2 / 4 streams**, ~2,000 tok/s prefill to 128K, 128K needle found, upstream smoke checks pass. First start 22 min (one-time Engram packing), then ~4 min loads. **Leaves only ~5 GiB free**, so nothing else can run. Image input is unreliable. Binds to localhost |
 | [`DeepSeek-V4.1-Flash-EXL3-ExLlamaV3`](recipes/DeepSeek-V4.1-Flash-EXL3-ExLlamaV3/) | [vcruz305/DSV4.1-Flash-SAGE-EXL3-1.59bpw](https://huggingface.co/vcruz305/DSV4.1-Flash-SAGE-EXL3-1.59bpw) — 552B backbone + ~196B Engram, 384 routed experts | **native ExLlamaV3** + TabbyAPI, `TP=1` | EXL3 1.59 bpw, 307.72 GiB on disk / 111.16 GiB resident | **No Docker.** GPU must be in ATS addressing mode; weights aliased from `mmap` rather than copied; 189 GiB of Engram read from disk. Needs a 64-byte re-lay before it will fit. **Serving path unqualified** and **AGPL-3.0-only** — see its README |
 | [`Ternary-Bonsai-2-27B-GGUF-llamacpp-prism`](recipes/Ternary-Bonsai-2-27B-GGUF-llamacpp-prism/) | [prism-ml/Ternary-Bonsai-2-27B-gguf](https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf) — `qwen35`, 27.36B, ternary g128 at a true 1.72 bpw | **native PrismML llama.cpp fork**, built for `sm_121` | PQ2_0, 7.21 GB on disk / 6.70 GiB resident | **No Docker, and stock llama.cpp produces fluent nonsense on these files.** Hybrid attention (48 of 64 blocks linear) costs only 64 KiB/token of KV, so four concurrent 262,144-token slots fit in 77.9 GiB. 1040 t/s prefill, 29.8 t/s decode. Vision via mmproj; XML tool calls. Needle recalled at 254,032 tokens, though an open upstream bug (#27756) says it should not have been. The PTQ1_0 pack decodes 16% faster here, contradicting the model card — see its README |
-| [`Clef-Flash-FP8-transformers`](recipes/Clef-Flash-FP8-transformers/) | [Cloudflare/clef-flash](https://huggingface.co/Cloudflare/clef-flash) — 9B multimodal decision model: Qwen3.5-9B + a joint schema head, probabilities per option, no text generation | **native transformers** in a uv venv, SystemOne API | BF16 checkpoint, served as FP8 decoder linears, 18.7 GiB resident | **Built to run beside the Qwen TensorFold recipe on `int8x1`, not instead of it.** FP8 converted at load (85/86 decisions match BF16); 100 ms at ~330 tokens, 9.3 req/s. Its watchdog is tuned to fire before TensorFold's, so a memory squeeze costs Clef, not Qwen. `vllm serve` would drop the decision head — see its README |
+| [`Karpo-Decision-31B-NVFP4-torch`](recipes/Karpo-Decision-31B-NVFP4-torch/) | [MachinePulseAI/karpo-decision-31B-NVFP4](https://huggingface.co/MachinePulseAI/karpo-decision-31B-NVFP4) — 31B multimodal decision model (Gemma 4 31B fine-tune): probabilities per option, no text generation | **native** upstream PyTorch server in a uv venv, System One API | NVFP4, 19.1 GiB | **Built to run beside the Qwen4 ALDRISE recipe.** Capped at 16k tokens and 26 GiB of GPU memory; costs 29 GiB, leaves about 20 GiB. Measured here: 145 ms at ~300 tokens, 6.1 s at 13k, 6.6 req/s; each server runs at about half speed while the other is busy. Accuracy not measured here. Binds to localhost |
+| [`Clef-Flash-FP8-transformers`](recipes/Clef-Flash-FP8-transformers/) — **superseded** by the Karpo recipe above | [Cloudflare/clef-flash](https://huggingface.co/Cloudflare/clef-flash) — 9B multimodal decision model: Qwen3.5-9B + a joint schema head, probabilities per option, no text generation | **native transformers** in a uv venv, SystemOne API | BF16 checkpoint, served as FP8 decoder linears, 18.7 GiB resident | **Built to run beside the Qwen TensorFold recipe on `int8x1`, not instead of it.** FP8 converted at load (85/86 decisions match BF16); 100 ms at ~330 tokens, 9.3 req/s. Its watchdog is tuned to fire before TensorFold's, so a memory squeeze costs Clef, not Qwen. `vllm serve` would drop the decision head — see its README |
 
 ## Quick start
 
@@ -109,7 +110,8 @@ cd dgx-spark-recipes/recipes/Qwen3.8-27B-pi-LoRA-vLLM
 profile wants 60–111 GiB of a 121.7 GiB unified pool. Preflight refuses to start
 a second and names what is holding the memory.
 
-The one exception is designed in: Clef-Flash next to Qwen3.8-Flash-Next on
+There are two designed exceptions. Karpo Decision (`:8019`) runs next to Qwen4
+ALDRISE; start ALDRISE first. The older one is Clef-Flash next to Qwen3.8-Flash-Next on
 TensorFold's one-stream profile. Start Qwen first:
 
 ```bash
@@ -139,8 +141,8 @@ fit, but that check is the only guard.
   to run elsewhere — the measurements and memory budgets assume this machine.
 - Docker with the NVIDIA container runtime (`--gpus all`).
 - `curl`, `python3` (stdlib only — no pip installs), `nvidia-smi`.
-- [`uv`](https://docs.astral.sh/uv/), for the one recipe with Python
-  dependencies (Clef-Flash). It installs into its own venv under `~/venvs/`,
+- [`uv`](https://docs.astral.sh/uv/), for the recipes with Python
+  dependencies (Karpo Decision, Clef-Flash). It installs into its own venv under `~/venvs/`,
   never into the system Python.
 - A Hugging Face token for gated repos. Export `HF_TOKEN`, or log in with
   `hf auth login`; recipes read the standard token file. The Hub works

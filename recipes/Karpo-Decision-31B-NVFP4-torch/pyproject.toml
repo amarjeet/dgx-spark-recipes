@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: MIT
+#
+# The serving environment for Karpo Decision 31B, as a uv project. Only this
+# file and uv.lock live in the recipe: the virtualenv is several GB of torch, so
+# it goes to ~/venvs/karpo-decision (CONVENTIONS.md, VENV). setup.sh points
+# UV_PROJECT_ENVIRONMENT there; uv's package cache stays at ~/.cache/uv.
+#
+# Versions are upstream's own serving pins (deploy/31b/Dockerfile and
+# requirements-serve.txt at the commit below). torch comes from the PyTorch
+# cu130 index, whose aarch64 wheels carry CUDA; the PyPI aarch64 wheel is
+# CPU-only. torch >= 2.14 is what makes the FP4 GEMM path available.
+#
+# karpo-decision has no PyPI release or tag for the NVFP4 path, so it is pinned
+# to a commit. No "blackwell" extra: those attention kernels are only selected
+# on compute capability 10.x, and GB10 is 12.1.
+
+[project]
+name = "karpo-decision-server"
+version = "0.1.0"
+description = "Karpo Decision 31B (NVFP4) behind a System One HTTP API on a DGX Spark"
+requires-python = "==3.12.*"
+dependencies = [
+  "karpo-decision",
+  "torch==2.14.1",
+  "torchvision==0.29.1",
+  "triton==3.8.0",
+  "transformers==5.25.0",
+  "accelerate==1.15.0",
+  "safetensors==0.8.0",
+  "pillow==13.0.0",
+  "pybase64==1.5.2",
+  "backports-zstd==1.8.0",
+  "huggingface-hub==2.8.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+karpo-decision = { git = "https://github.com/machinepulse-ai/karpo-decision", rev = "d196613ea932802bdb654db2fd1a7e6b805d77b8" }
+torch = { index = "pytorch-cu130" }
+torchvision = { index = "pytorch-cu130" }
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
