@@ -10,8 +10,8 @@ Serves [MachinePulseAI/karpo-decision-31B-NVFP4](https://huggingface.co/MachineP
 | Checkpoint | `f476d5b56e8d`, 24 files, 19.1 GiB, checksummed in `manifests/nvfp4.json` |
 | Runtime | [karpo-decision](https://github.com/machinepulse-ai/karpo-decision) @ `d196613e`, torch 2.14.1 (cu130), a uv project with its venv at `~/venvs/karpo-decision` |
 | API | `POST /v1/systemone`, `GET /healthz`. No `/v1/models`, no chat endpoint, **no API key** (binds to localhost) |
-| Footprint | 29 GiB of `MemAvailable` measured (21.8 GiB reserved by torch); 20 GiB was the lowest left beside ALDRISE |
-| Latency | 145 ms at ~300 tokens, 1.3 s at 3.7k, 6.1 s at 13k; 6.6 short requests/s |
+| Footprint | 32.2 GiB of `MemAvailable` measured (25 GiB reserved by torch); 18.8 GiB was the lowest left beside ALDRISE |
+| Latency | 145 ms at ~300 tokens, 1.3 s at 3.7k, 6.1 s at 13k, 20 s at 30k; 6.6 short requests/s |
 | Licence | Model and engine: Apache-2.0. This recipe: MIT |
 
 ## Quick start
@@ -19,7 +19,7 @@ Serves [MachinePulseAI/karpo-decision-31B-NVFP4](https://huggingface.co/MachineP
 ```bash
 ./setup.sh            # uv sync --locked into ~/venvs/karpo-decision, then proves the FP4 GEMM is available
 ./download.sh         # 19.1 GiB into the HF cache, pinned revision, checksum-verified, resumable
-./start.sh            # runs preflight; ready in ~40 s
+./start.sh            # runs preflight; ready in about a minute
 ./scripts/smoke.py    # known answers, an image, a bad request, concurrent clients
 ./scripts/limits.py   # oversized, split and image-heavy requests; the server must survive
 ./bench.sh
@@ -46,22 +46,25 @@ passed.
 
 ## Limits
 
-- `MAX_LENGTH` (16,384) is the longest sequence. A longer request is split between its questions, but the state and
+- `MAX_LENGTH` (32,768) is the longest sequence. A longer request is split between its questions, but the state and
   **all the questions' instructions are repeated in every part**; only the options are divided. What still does not fit
   is refused with a 422, never truncated.
 - Requests run one at a time, so concurrency adds waiting, not throughput: p50 is 152 ms with 1 client and 1.2 s with 8.
 - An image costs up to about 560 tokens and is slow here: 20 images (10.9k tokens) took 18 s.
 
-### 32k tokens (tested option)
+### 32k (default) and 16k
 
-```bash
-MAX_LENGTH=32768 GPU_CAP_GIB=28 ./start.sh
-```
+| | 32k, default | `MAX_LENGTH=16384 GPU_CAP_GIB=26` |
+|---|---:|---:|
+| Cost in `MemAvailable` | 32.2 GiB | 29 GiB |
+| Preflight needs | 50 GiB | 48 GiB |
+| Lowest left beside ALDRISE | 18.8 GiB | 20 GiB |
+| Full-length pass | 27 s | 13 s |
+| Ready in | 66 s | ~40 s |
 
-Measured beside ALDRISE: ready in 66 s, costs 32.2 GiB (25 GiB reserved by torch), 18.8 GiB the lowest left. A
-30k-token request takes 20 s, a full 32.7k pass 27 s. Smoke and limits tests pass, and a fact placed at 3%, 50% and
-97% of a 30k-token log was picked correctly each time (one try per depth). Preflight needs 50 GiB available, which
-ALDRISE only just leaves. 32,768 is the longest upstream documents by default and publishes scores for.
+ALDRISE leaves about 51.6 GiB, so the default only just passes preflight; if it is refused, use 16k. At 32k a fact
+placed at 3%, 50% and 97% of a 30k-token log was picked correctly each time (one try per depth, 20 s each). 32,768 is
+the longest upstream documents by default and publishes scores for.
 
 ## Memory and co-tenancy
 
@@ -70,7 +73,7 @@ has run. Four guards, outermost last:
 
 1. **Tokens per pass.** Upstream packs a split request up to 32,768 tokens per pass whatever `--max-length` is, and has
    no flag for it. `server/serve.py` sets it to `MAX_LENGTH`.
-2. **A hard cap on torch** (`GPU_CAP_GIB`, 26). Tested with the cap lowered to 21: a start that needs more exits, and
+2. **A hard cap on torch** (`GPU_CAP_GIB`, 28). Tested at 16k with the cap lowered to 21: a start that needs more exits, and
    a request that needs more gets a 500 while the next one is answered normally.
 3. **Admission.** Preflight requires cap + 8 GiB host side + 14 GiB left over.
 4. **A watchdog** that kills this server under 9 GiB `MemAvailable`, against 5 GiB for ALDRISE's. It was never needed.
@@ -80,7 +83,7 @@ need.
 
 ## Measured here
 
-GB10, 2026-12-29, ALDRISE loaded but idle, `TRITON_ATTENTION=1` (default) against 0:
+GB10, 2026-12-29, ALDRISE loaded but idle, `MAX_LENGTH=16384`, `TRITON_ATTENTION=1` (default) against 0:
 
 | Input tokens | p50, default | p50, `TRITON_ATTENTION=0` |
 |---:|---:|---:|

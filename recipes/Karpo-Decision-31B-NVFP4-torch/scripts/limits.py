@@ -24,7 +24,7 @@ import urllib.request
 import zlib
 
 URL = f"http://{os.environ.get('SMOKE_HOST', '127.0.0.1')}:{os.environ.get('PORT', '8019')}/v1/systemone"
-MAX_LENGTH = int(os.environ.get("MAX_LENGTH", "16384"))
+MAX_LENGTH = int(os.environ.get("MAX_LENGTH", "32768"))
 SENTENCE = "The checkout service returned intermittent 502 errors for EU customers after the deploy. "
 OUTAGE = {"type": "noul", "instructions": "Is a service down?"}
 low, failures, done = [1e9], 0, threading.Event()

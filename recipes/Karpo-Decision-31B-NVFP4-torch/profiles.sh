@@ -59,7 +59,7 @@ PORT="${PORT:-8019}"
 # Longest sequence, and (through server/serve.py) the most tokens in one
 # forward pass. A longer request is split by questions; one question that does
 # not fit with its state is refused with a 422. The biggest lever on memory.
-MAX_LENGTH="${MAX_LENGTH:-16384}"
+MAX_LENGTH="${MAX_LENGTH:-32768}"
 # Upstream's Triton kernel for the global attention layers: 22% faster at 13k
 # tokens here, the same on short requests. 0 turns it off.
 TRITON_ATTENTION="${TRITON_ATTENTION:-1}"
@@ -80,9 +80,9 @@ DISK_RESERVE_BYTES="${DISK_RESERVE_BYTES:-10737418240}"   # 10 GiB
 #   GPU_CAP_GIB    the most torch may reserve, enforced by torch itself. A
 #                  request that needs more gets a 500; nothing else notices.
 #   HOST_SIDE_GIB  what the process costs outside torch's allocator: CUDA
-#                  context, cuBLAS workspaces, the Python heap. Measured: 7.3
-#                  (MemAvailable fell 29.7 GiB with 22.4 reserved by torch).
-GPU_CAP_GIB="${GPU_CAP_GIB:-26}"
+#                  context, cuBLAS workspaces, the Python heap. Measured: 7.2
+#                  (MemAvailable fell 32.2 GiB with 25.0 reserved by torch).
+GPU_CAP_GIB="${GPU_CAP_GIB:-28}"
 HOST_SIDE_GIB="${HOST_SIDE_GIB:-8}"
 # MemAvailable that must remain with the cap fully used. ALDRISE's own watchdog
 # kills it under 5 GiB, and this recipe's fires under 9, so 14 leaves both room.
