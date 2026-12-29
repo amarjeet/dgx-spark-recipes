@@ -52,6 +52,17 @@ passed.
 - Requests run one at a time, so concurrency adds waiting, not throughput: p50 is 152 ms with 1 client and 1.2 s with 8.
 - An image costs up to about 560 tokens and is slow here: 20 images (10.9k tokens) took 18 s.
 
+### 32k tokens (tested option)
+
+```bash
+MAX_LENGTH=32768 GPU_CAP_GIB=28 ./start.sh
+```
+
+Measured beside ALDRISE: ready in 66 s, costs 32.2 GiB (25 GiB reserved by torch), 18.8 GiB the lowest left. A
+30k-token request takes 20 s, a full 32.7k pass 27 s. Smoke and limits tests pass, and a fact placed at 3%, 50% and
+97% of a 30k-token log was picked correctly each time (one try per depth). Preflight needs 50 GiB available, which
+ALDRISE only just leaves. 32,768 is the longest upstream documents by default and publishes scores for.
+
 ## Memory and co-tenancy
 
 There is no KV cache: the footprint is the weights plus one forward pass, and it stops growing once a full-length pass
@@ -87,7 +98,7 @@ stream, 3 essays):
 | Karpo p50, short request | 146 ms | 312 ms |
 | ALDRISE, end to end | 113–123 tok/s | 52–54 tok/s |
 
-**Not measured here:** accuracy, FP8, contexts past 16k, long soaks. Upstream reports 74.66 on the Decision Index
+**Not measured here:** accuracy, FP8, contexts past 32k, long soaks. Upstream reports 74.66 on the Decision Index
 public suite for this build, against 75.05 for BF16 and 75.12 for FP8 (its own runs).
 
 ## Repeatability
