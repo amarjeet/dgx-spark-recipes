@@ -25,6 +25,7 @@ were measured on the machine described there.
 | [`DeepSeek-V4.1-Flash-EXL3-ExLlamaV3`](recipes/DeepSeek-V4.1-Flash-EXL3-ExLlamaV3/) | [vcruz305/DSV4.1-Flash-SAGE-EXL3-1.59bpw](https://huggingface.co/vcruz305/DSV4.1-Flash-SAGE-EXL3-1.59bpw) — 552B backbone + ~196B Engram, 384 routed experts | **native ExLlamaV3** + TabbyAPI, `TP=1` | EXL3 1.59 bpw, 307.72 GiB on disk / 111.16 GiB resident | **No Docker.** GPU must be in ATS addressing mode; weights aliased from `mmap` rather than copied; 189 GiB of Engram read from disk. Needs a 64-byte re-lay before it will fit. **Serving path unqualified** and **AGPL-3.0-only** — see its README |
 | [`Ternary-Bonsai-2-27B-GGUF-llamacpp-prism`](recipes/Ternary-Bonsai-2-27B-GGUF-llamacpp-prism/) | [prism-ml/Ternary-Bonsai-2-27B-gguf](https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf) — `qwen35`, 27.36B, ternary g128 at a true 1.72 bpw | **native PrismML llama.cpp fork**, built for `sm_121` | PQ2_0, 7.21 GB on disk / 6.70 GiB resident | **No Docker, and stock llama.cpp produces fluent nonsense on these files.** Hybrid attention (48 of 64 blocks linear) costs only 64 KiB/token of KV, so four concurrent 262,144-token slots fit in 77.9 GiB. 1040 t/s prefill, 29.8 t/s decode. Vision via mmproj; XML tool calls. Needle recalled at 254,032 tokens, though an open upstream bug (#27756) says it should not have been. The PTQ1_0 pack decodes 16% faster here, contradicting the model card — see its README |
 | [`Karpo-Decision-31B-NVFP4-torch`](recipes/Karpo-Decision-31B-NVFP4-torch/) | [MachinePulseAI/karpo-decision-31B-NVFP4](https://huggingface.co/MachinePulseAI/karpo-decision-31B-NVFP4) — 31B multimodal decision model (Gemma 4 31B fine-tune): probabilities per option, no text generation | **native** upstream PyTorch server in a uv venv, System One API | NVFP4, 19.1 GiB | **Built to run beside the Qwen4 ALDRISE recipe.** Capped at 32k tokens and 28 GiB of GPU memory; costs 32 GiB, leaves about 19 GiB (16k is a smaller option). Measured here: 145 ms at ~300 tokens, 6.1 s at 13k, 20 s at 30k, 6.6 req/s; each server runs at about half speed while the other is busy. Accuracy not measured here. Binds to localhost |
+| [`NemoChonk-Nano-95B-MXFP4-spark-cu`](recipes/NemoChonk-Nano-95B-MXFP4-spark-cu/) | [mistralai/NemoChonk-Nano-95B-A7B-Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) (Mistral 5 Nano): 95.2B total / 6.7B active, text + image | **native** [spark.cu](https://github.com/andginja/spark.cu) v12.0.2, built locally | MXFP4 as released + two draft models, 60.2 GiB | 64 tok/s prose, 77 code (sampled), 9,800 tok/s prefill at 128K. Profile `karpo` (default: low-memory weights, 262K context, 512K-token pool) runs beside the Karpo recipe at 16K with 17.1 GiB free at worst; `solo` (upstream's 1M settings) has not been run. Binds to localhost on `:8020` |
 | [`Clef-Flash-FP8-transformers`](recipes/Clef-Flash-FP8-transformers/) — **superseded** by the Karpo recipe above | [Cloudflare/clef-flash](https://huggingface.co/Cloudflare/clef-flash) — 9B multimodal decision model: Qwen3.5-9B + a joint schema head, probabilities per option, no text generation | **native transformers** in a uv venv, SystemOne API | BF16 checkpoint, served as FP8 decoder linears, 18.7 GiB resident | **Built to run beside the Qwen TensorFold recipe on `int8x1`, not instead of it.** FP8 converted at load (85/86 decisions match BF16); 100 ms at ~330 tokens, 9.3 req/s. Its watchdog is tuned to fire before TensorFold's, so a memory squeeze costs Clef, not Qwen. `vllm serve` would drop the decision head — see its README |
 
 ## Quick start
@@ -110,8 +111,8 @@ cd dgx-spark-recipes/recipes/Qwen3.8-27B-pi-LoRA-vLLM
 profile wants 60–111 GiB of a 121.7 GiB unified pool. Preflight refuses to start
 a second and names what is holding the memory.
 
-There are two designed exceptions. Karpo Decision (`:8019`) runs next to Qwen4
-ALDRISE; start ALDRISE first. The older one is Clef-Flash next to Qwen3.8-Flash-Next on
+There are three designed exceptions. Karpo Decision (`:8019`) runs next to Qwen4
+ALDRISE, or at 16K next to NemoChonk Nano on spark.cu (`:8020`); start Karpo second. The older one is Clef-Flash next to Qwen3.8-Flash-Next on
 TensorFold's one-stream profile. Start Qwen first:
 
 ```bash
@@ -190,7 +191,7 @@ dgx-spark-recipes/
 
 ## Security note
 
-Recipes bind `0.0.0.0` (except `Qwen4-35B-A3B-Aldrise` and `DeepSeek-V4.1-Flash-1214-TensorFold`, which bind loopback)
+Recipes bind `0.0.0.0` (except `Qwen4-35B-A3B-Aldrise`, `DeepSeek-V4.1-Flash-1214-TensorFold`, `Karpo-Decision-31B-NVFP4-torch` and `NemoChonk-Nano-95B-MXFP4-spark-cu`, which bind loopback)
 and publish their port on all interfaces, with **no API
 key and CORS open** — llama.cpp warns about this at startup. That is fine behind
 a trusted network and not fine anywhere else. Set `HOST=127.0.0.1` to keep a
