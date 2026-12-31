@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "repo": "andginja/Mistral-5-Nano-95B-A7B-EAGLE3-3Tap",
+  "revision": "e325da650245f97866c5aa6b0e2398cf08d0e470",
+  "quantization": "3-Tap EAGLE-3 draft model; only the file spark.cu v12 uses, of an 11.7 GB repo",
+  "total_bytes": 219660147,
+  "files": [
+    {
+      "path": "LICENSE.md",
+      "bytes": 3010,
+      "blob": "a0e01412ef0def8fae1dc2772b80685783f19c87"
+    },
+    {
+      "path": "README.md",
+      "bytes": 2257,
+      "blob": "59d1c0c25d432ce31a229bf4c6fcbd28f680e1f0"
+    },
+    {
+      "path": "eagle3_v10_crown.safetensors",
+      "bytes": 219654880,
+      "blob": "760af9a92dc1ac49bbf34ac25b2d731f22c55d23125049b877b6d2e655bd19d3",
+      "sha256": "760af9a92dc1ac49bbf34ac25b2d731f22c55d23125049b877b6d2e655bd19d3"
+    }
+  ]
+}

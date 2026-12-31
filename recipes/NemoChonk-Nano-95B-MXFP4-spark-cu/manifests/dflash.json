@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "repo": "andginja/NemoChonk-Nano-95B-A7B-DFlash2-v12",
+  "revision": "4afc550a34ad3ccc8af2ae3c1f937b8ce724abbf",
+  "quantization": "DFlash2 draft model",
+  "total_bytes": 1119690690,
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 1519,
+      "blob": "a6344aac8c09253b3b630fb776ae94478aa0275b"
+    },
+    {
+      "path": "README.md",
+      "bytes": 2131,
+      "blob": "732379b54889eaf193fcd9ca386a2c2edf4dce16"
+    },
+    {
+      "path": "config.json",
+      "bytes": 1120,
+      "blob": "8ca3dff43df7749bdfba4009a8ef886056d4a75d"
+    },
+    {
+      "path": "model.safetensors",
+      "bytes": 1119685920,
+      "blob": "4cf4df2b8e83dbbb3de733df114b999431195db9cdde37728b80c896111644d7",
+      "sha256": "4cf4df2b8e83dbbb3de733df114b999431195db9cdde37728b80c896111644d7"
+    }
+  ]
+}
