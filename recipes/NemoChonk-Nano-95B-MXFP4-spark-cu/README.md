@@ -65,9 +65,11 @@ Low-memory mode reads prompts 6 to 11% slower than upstream reports for full mem
 | Capacity | 1M context, 2M pool, 8 requests | the `karpo` profile above; `solo` matches upstream |
 | Address | `0.0.0.0:8080` | `127.0.0.1:8020` |
 | Weights | `./models` in the checkout | Hugging Face cache |
-| Source | as tagged | one fix, in `patches/` |
+| Source | as tagged | two fixes, in `patches/` |
 
-**The fix:** v12.0.2 leaves out a closing brace in the last event of every streamed chat reply, so strict JSON clients fail on it. `build.sh` applies the one-character patch and `preflight.sh` checks for it. Drop it when a later release has the fix.
+**Fix 1, stream JSON:** v12.0.2 leaves out a closing brace in the last event of every streamed chat reply, so strict JSON clients fail on it. `build.sh` applies the one-character patch and `preflight.sh` checks for it. v12.1.0 and later have this fix.
+
+**Fix 2, reuse of long conversations:** upstream never saves a conversation that needs more than a quarter of the KV pool, and logs nothing. Every turn then reads the whole conversation again. With a 1M pool the limit was 262,144 tokens, and turns at 350K took about 40 s to start. The patch makes the share a setting, `SNAPSHOT_POOL_PCT`, set to 50 here. Upstream's main branch still had the fixed quarter on 2027-01-01.
 
 ### Upstream's numbers
 
@@ -120,6 +122,10 @@ The defaults stop at 256K. Both of these ran beside Karpo at 16K:
 
 The pool takes memory as it fills, not at start.
 
+**Reuse between turns stops at `SNAPSHOT_POOL_PCT` of the pool**: 524,288 tokens with the 1M pool, 262,144 with the default one. `start.sh` prints the limit. Above it, every turn reads the whole conversation again. Measured at 350K tokens with the 1M pool, without Karpo: 47.7 s for the first turn, 0.12 s for the next three, all four answers right (`./bench.sh reuse 350000`).
+
+**Many small requests also clear the cache.** The engine keeps the 32 most recently used saves, whatever their size. After 42 small requests, a 352K conversation was gone from the pool.
+
 **Keep all active conversations inside the pool.** With 7 to 9 agent sessions of 100K to 200K tokens on the 1M pool, it was over 90% full, no request reused its earlier text, and replies took over two minutes to start. With fewer sessions, 230K-token turns started in 0.4 to 2.6 s. A proxy's limit on parallel requests does not fix this: it limits requests, not conversations.
 
 ## Know before using
@@ -132,7 +138,7 @@ The pool takes memory as it fills, not at start.
 
 ## Knobs
 
-`PRESET`, `HOST`, `PORT`, `SERVED_MODEL_NAME` (`nemochonk-nano-95b`), `MAX_SEQ`, `KV_TOKENS`, `MAX_BATCH`, `BITPLANE_INPLACE`, `NEED_GIB`, `NO_VISION`, `NO_THINK_GUARD`, `NO_GLOBAL_SAM`, `CGROUP_MEM_GIB` (24, host side only), `KILL_FLOOR_GIB`, `EXTRA_FLAGS` (passed to the engine). `DRY_RUN=1 ./start.sh` prints the result.
+`PRESET`, `HOST`, `PORT`, `SERVED_MODEL_NAME` (`nemochonk-nano-95b`), `MAX_SEQ`, `KV_TOKENS`, `MAX_BATCH`, `BITPLANE_INPLACE`, `NEED_GIB`, `NO_VISION`, `NO_THINK_GUARD`, `NO_GLOBAL_SAM`, `SNAPSHOT_POOL_PCT` (50), `CGROUP_MEM_GIB` (24, host side only), `KILL_FLOOR_GIB`, `EXTRA_FLAGS` (passed to the engine). `DRY_RUN=1 ./start.sh` prints the result.
 
 Logs, results and verification stamps are in `~/.local/state/dgx-spark-recipes/NemoChonk-Nano-95B-MXFP4-spark-cu/`.
 

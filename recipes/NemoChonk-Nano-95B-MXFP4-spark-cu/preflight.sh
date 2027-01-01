@@ -21,13 +21,18 @@ elif missing="$(ldd "${ENGINE_BIN}" | grep 'not found')"; then bad "engine is mi
 else ok "engine ${FORK_COMMIT:0:12}"; fi
 for p in "${EXPERIMENT_DIR}"/patches/*.patch; do
   if ! patch_applied "${p}"; then bad "not applied: ${p##*/}; run ./build.sh"
-  elif [[ "${FORK_DIR}/src/http_server.cpp" -nt "${ENGINE_BIN}" ]]; then bad "engine is older than its source; run ./build.sh"
+  elif [[ -n "$(git -C "${FORK_DIR}" apply --numstat "${p}" | cut -f3 | while read -r f; do find "${FORK_DIR}/${f}" -newer "${ENGINE_BIN}"; done)" ]]; then
+    bad "engine is older than its source; run ./build.sh"
   else ok "patch ${p##*/}"; fi
 done
 
 for m in "${MANIFESTS[@]}"; do
   if out="$(verify_snapshot "${m}" 2>&1)"; then ok "weights: ${m}"; else bad "weights: ${out}"; fi
 done
+
+if [[ "${SNAPSHOT_POOL_PCT}" =~ ^[0-9]+$ ]] && (( SNAPSHOT_POOL_PCT >= 1 && SNAPSHOT_POOL_PCT <= 100 )); then
+  ok "reuse between turns: up to $(reuse_limit) tokens"
+else bad "SNAPSHOT_POOL_PCT must be 1 to 100, not ${SNAPSHOT_POOL_PCT}"; fi
 
 if pid="$(server_pid)"; then bad "already running (pid ${pid}); ./stop.sh first"; fi
 avail="$(mem_available_bytes)"

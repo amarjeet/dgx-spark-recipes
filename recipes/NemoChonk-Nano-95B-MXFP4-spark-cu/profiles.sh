@@ -59,6 +59,9 @@ PRESET="${PRESET:-v12-lossless}"          # or v12-crown: faster, consults fewer
 NO_VISION="${NO_VISION:-0}"
 NO_THINK_GUARD="${NO_THINK_GUARD:-0}"     # 1 removes the thinking budgets AND loop protection
 NO_GLOBAL_SAM="${NO_GLOBAL_SAM:-0}"       # 1 stops drafting from other requests' text
+# Largest share of the KV pool one saved conversation may hold. A longer one is
+# re-read in full every turn. Upstream fixes this at 25 (patches/0002).
+SNAPSHOT_POOL_PCT="${SNAPSHOT_POOL_PCT:-50}"
 
 # --- memory guards -----------------------------------------------------------
 # Karpo's watchdog fires under 9 GiB, so Karpo goes first and this one second.
@@ -74,6 +77,12 @@ STOP_TIMEOUT="${STOP_TIMEOUT:-30}"
 PID_FILE="${OUT_DIR}/server.pid"
 LOG_FILE="${OUT_DIR}/logs/server.log"
 MEMWATCH_LOG="${OUT_DIR}/logs/memwatch.log"
+
+# Longest conversation the engine can reuse between turns, in tokens.
+reuse_limit() {
+  local t=$(( KV_TOKENS / 64 * SNAPSHOT_POOL_PCT / 100 * 64 ))
+  printf '%s' "$(( t < MAX_SEQ ? t : MAX_SEQ ))"
+}
 
 # --- helpers -----------------------------------------------------------------
 GIB=1073741824

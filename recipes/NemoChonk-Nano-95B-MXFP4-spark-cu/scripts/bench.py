@@ -10,6 +10,7 @@ Sampling is explicit (temperature 1.0, top_p 0.95, min_p 0.005) unless a test sa
   bench.py decode      each prompt alone (prose and code apart), then 4 and 8 at once
   bench.py prefill     fresh prompts of 32K and 128K tokens, then each again (prefix cache)
   bench.py needle N    a fact at mid-depth of an N-token prompt
+  bench.py reuse N     a 4-turn chat that opens with N tokens: later turns must start fast and stay right
   bench.py turns       a 12-turn coding chat: reasoning kept, loops, stray Chinese
   bench.py checks      arithmetic, logic, tool calls (whole and streamed) and (if supported) images
 
@@ -150,6 +151,25 @@ def needle(n):
          prefill_tok_s=round(r["prompt"] / r["ttft"]), decode_tok_s=round(r["tok_s"], 1), answer=r["content"][:80])
 
 
+def reuse(n):
+    """Each turn asks for a different fact. A conversation over the engine's snapshot limit is re-read every turn."""
+    codes = {place: f"{random.choice(WORDS).upper()}-{random.randint(1000, 9999)}" for place in ("north", "east", "south", "west")}
+    part = [haystack(n // 4, f"Important note: the access phrase for the {p} vault is {c}.") for p, c in codes.items()]
+    msgs, right, rows = user(" ".join(part)), 0, []
+    for i, (place, code) in enumerate(codes.items()):
+        ask = f"What is the access phrase for the {place} vault? Reply with the phrase only."
+        if i:
+            msgs += user(ask)
+        else:
+            msgs[0]["content"] += "\n\n" + ask
+        r = chat(msgs, max_tokens=1024)
+        msgs.append({"role": "assistant", "content": r["content"], "reasoning_content": r["reasoning"]})
+        right += code in r["content"].upper()
+        rows.append(r)
+    emit(test="reuse", prompt=rows[0]["prompt"], prompt_last=rows[-1]["prompt"], right=right, of=len(codes),
+         ttft_s=[round(r["ttft"], 2) for r in rows], decode_tok_s=mean(r["tok_s"] for r in rows))
+
+
 TURNS = [
     "Write a Python module with a Task dataclass and a TaskStore that keeps tasks in memory: add, get, list, complete.",
     "Add JSON file persistence with atomic writes.", "Thanks. Now make the store thread-safe.",
@@ -278,6 +298,8 @@ if __name__ == "__main__":
     cmds = {"decode": decode, "prefill": prefill, "turns": turns, "checks": checks}
     if len(sys.argv) == 3 and sys.argv[1] == "needle":
         needle(int(sys.argv[2]))
+    elif len(sys.argv) == 3 and sys.argv[1] == "reuse":
+        reuse(int(sys.argv[2]))
     elif len(sys.argv) == 2 and sys.argv[1] in cmds:
         cmds[sys.argv[1]]()
     else:

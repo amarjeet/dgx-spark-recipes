@@ -1,0 +1,56 @@
+diff --git a/src/model.cu b/src/model.cu
+index 9993c59..4f796d4 100644
+--- a/src/model.cu
++++ b/src/model.cu
+@@ -57,6 +57,13 @@ static inline bool env_truthy(const char* name) {
+     return env_bool(name, false);
+ }
+ 
++// Most KV pages one prefix snapshot may hold. A longer conversation is never saved, so every
++// turn prefills it again. SPARK_PREFIX_SNAP_POOL_PCT is the share of the pool (default 25).
++static inline int prefix_snap_page_cap(int total_pages) {
++    static const int pct = std::max(1, std::min(100, env_int("SPARK_PREFIX_SNAP_POOL_PCT", 25)));
++    return static_cast<int>(static_cast<int64_t>(total_pages) * pct / 100);
++}
++
+ // V12 surgical A/B env toggles
+ static inline bool v12_pa_moe_spec_enabled() {
+     static const bool v = env_truthy("SPARK_V12_PA_MOE_SPEC");
+@@ -5485,6 +5492,8 @@ void NemoChonkEngine::load(const std::string& model_dir, const EngineOptions& op
+     auto t1 = std::chrono::steady_clock::now();
+     double sec = std::chrono::duration<double>(t1 - t0).count();
+     if (opts_.verbose) {
++        std::printf("[NemoChonkEngine] Longest reusable prefix: %d tokens\n",
++                    std::min(opts_.max_seq_len, prefix_snap_page_cap(total_kv_pages_) * kKvPageSize));
+         std::printf("[NemoChonkEngine] Loaded in %.2f s | GPU=%.2f GiB | KV Pool=%d tok (%d pages x 64, %.2f GiB) | max_seq=%d | prefix_slots=%d | gdp=%d sh=%d lat=%d lm=%d draft=%d(%d) | scratch_mode=dual_cudamalloc decode_cap=%d\n",
+                     sec, static_cast<double>(allocated_bytes_) / (1024.0 * 1024.0 * 1024.0),
+                     total_kv_pages_ * kKvPageSize, total_kv_pages_,
+@@ -6782,8 +6791,8 @@ bool NemoChonkEngine::save_prefix_snapshot_into(
+     if (static_cast<int>(slot_pages_[seq_slot].size()) < need_pages) return false;
+ 
+     // A single long prompt must never pin most of the pool: cap snapshots at the model context
+-    // length and at 1/4 of the pool (auto pool is >=4*max_seq, so full multi-turn prefixes fit).
+-    if (total_kv_pages_ > 0 && need_pages > total_kv_pages_ / 4) return false;
++    // length and at prefix_snap_page_cap() of the pool (auto pool is >=4*max_seq, so full multi-turn prefixes fit).
++    if (total_kv_pages_ > 0 && need_pages > prefix_snap_page_cap(total_kv_pages_)) return false;
+ 
+     ensure_prefix_slot_allocated(pslot);
+     auto& ps = prefix_snap_[pslot];
+@@ -13860,7 +13869,7 @@ void NemoChonkEngine::prefill_slot(
+     const bool auto_snap = (opts_.enable_prefix_cache && opts_.prefix_cache_slots > 0 && kv_pos_start == 0 && !has_vision);
+     int snapshot_budget = opts_.max_seq_len;
+     if (total_kv_pages_ > 0) {
+-        snapshot_budget = std::min(snapshot_budget, (total_kv_pages_ / 4) * kKvPageSize);
++        snapshot_budget = std::min(snapshot_budget, prefix_snap_page_cap(total_kv_pages_) * kKvPageSize);
+     }
+ 
+     const bool skip_df_nonfinal = (!compute_logits && skip_tail_l43_hint && dflash_w_.all_sliding);
+@@ -13897,7 +13906,7 @@ void NemoChonkEngine::prefill_slot(
+         if (allow_inflight_snap && step.inflight_snap_pos > 0 &&
+             step.inflight_snap_local > 0 && step.inflight_snap_local < chunk) {
+             const int need_pages = (step.inflight_snap_pos + kKvPageSize - 1) / kKvPageSize;
+-            if (total_kv_pages_ <= 0 || need_pages <= total_kv_pages_ / 4) {
++            if (total_kv_pages_ <= 0 || need_pages <= prefix_snap_page_cap(total_kv_pages_)) {
+                 std::vector<int32_t> probe_toks(tokens, tokens + step.inflight_snap_pos);
+                 int pslot = pick_prefix_slot_for_insert(probe_toks);
+                 if (pslot >= 0) {

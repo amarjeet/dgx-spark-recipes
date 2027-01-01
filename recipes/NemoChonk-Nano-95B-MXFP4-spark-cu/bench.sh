@@ -7,6 +7,7 @@
 #   ./bench.sh                    checks, decode, prefill, turns
 #   ./bench.sh prefill            one test
 #   ./bench.sh needle 200000      a fact in the middle of a 200K prompt
+#   ./bench.sh reuse 350000       a 4-turn chat that opens with 350K tokens
 # For clean decode numbers start the server with NO_GLOBAL_SAM=1: otherwise it
 # drafts from earlier replies and a repeated prompt looks faster than it is.
 set -euo pipefail
