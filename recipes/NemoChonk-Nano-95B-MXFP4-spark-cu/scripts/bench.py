@@ -11,6 +11,7 @@ Sampling is explicit (temperature 1.0, top_p 0.95, min_p 0.005) unless a test sa
   bench.py prefill     fresh prompts of 32K and 128K tokens, then each again (prefix cache)
   bench.py needle N    a fact at mid-depth of an N-token prompt
   bench.py reuse N     a 4-turn chat that opens with N tokens: later turns must start fast and stay right
+  bench.py images M N  requests of M MiB of images behind N tokens of text, then one that forks from them
   bench.py turns       a 12-turn coding chat: reasoning kept, loops, stray Chinese
   bench.py checks      arithmetic, logic, tool calls (whole and streamed) and (if supported) images
 
@@ -214,6 +215,52 @@ def png(rgb, right=None, size=256):
     return magic + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
 
 
+def image_part(data):
+    return {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(data).decode()}}
+
+
+def noise_png(size=1024):
+    """Random pixels do not compress: about 4.2 MB once in base64."""
+    row = size * 3
+    px = os.urandom(row * size)
+    raw = b"".join(bytes([0]) + px[i:i + row] for i in range(0, len(px), row))
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    magic = bytes([137, 80, 78, 71, 13, 10, 26, 10])
+    return magic + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 0)) + chunk(b"IEND", b"")
+
+
+def available_gib():
+    with open("/proc/meminfo") as f:
+        return next(int(line.split()[1]) for line in f if line.startswith("MemAvailable")) / 1048576
+
+
+def images(mib, n):
+    """Body size, and memory: run on the server's own machine."""
+    code = f"{random.choice(WORDS).upper()}-{random.randint(1000, 9999)}"
+    text = {"type": "text", "text": haystack(n, f"Important note: the access phrase for the north vault is {code}.")}
+    noise = [image_part(noise_png()) for _ in range(max(1, round(mib / 4.0)))]
+    colour, other = random.sample([("red", (220, 20, 20)), ("green", (20, 170, 40)), ("blue", (20, 40, 220))], 2)
+    ask = lambda q: {"type": "text", "text": q + " Reply with the answer only."}
+    msgs = [{"role": "user", "content": [text, *noise, image_part(png(colour[1])), ask("What colour is the last image?")]}]
+    low = [start := available_gib()]
+    done = threading.Event()
+    watch = threading.Thread(target=lambda: [low.append(available_gib()) for _ in iter(lambda: done.wait(0.5), True)])
+    watch.start()
+    rows, right = [], 0
+    try:
+        r = chat(msgs, max_tokens=1024); rows.append(r); right += colour[0] in r["content"].lower()
+        msgs += [{"role": "assistant", "content": r["content"], "reasoning_content": r["reasoning"]}, *user("What is the access phrase for the north vault? Reply with the phrase only.")]
+        r = chat(msgs, max_tokens=1024); rows.append(r); right += code in r["content"].upper()
+        fork = [{"role": "user", "content": [text, *noise[1:], noise[0], image_part(png(other[1])), ask("What colour is the last image?")]}]
+        r = chat(fork, max_tokens=1024); rows.append(r); right += other[0] in r["content"].lower()
+    finally:
+        done.set(); watch.join()
+    emit(test="images", body_mib=round(len(json.dumps(msgs)) / 1048576, 1), images=len(noise) + 1, prompt=[r["prompt"] for r in rows],
+         right=right, of=3, ttft_s=[round(r["ttft"], 2) for r in rows],
+         available_gib={"start": round(start, 1), "lowest": round(min(low), 1), "end": round(available_gib(), 1)})
+
+
 def checks():
     rng = random.Random(11)
     qs = []
@@ -300,6 +347,8 @@ if __name__ == "__main__":
         needle(int(sys.argv[2]))
     elif len(sys.argv) == 3 and sys.argv[1] == "reuse":
         reuse(int(sys.argv[2]))
+    elif len(sys.argv) == 4 and sys.argv[1] == "images":
+        images(int(sys.argv[2]), int(sys.argv[3]))
     elif len(sys.argv) == 2 and sys.argv[1] in cmds:
         cmds[sys.argv[1]]()
     else:
