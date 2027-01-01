@@ -21,6 +21,7 @@ settings=(
   "SPARK_MAX_SEQ=${MAX_SEQ}" "SPARK_KV_TOKENS=${KV_TOKENS}" "SPARK_MAX_BATCH=${MAX_BATCH}" "SPARK_BATCH_MTP=${MAX_BATCH}"
   "SPARK_BITPLANE_INPLACE=${BITPLANE_INPLACE}" "SPARK_NO_VISION=${NO_VISION}"
   "SPARK_NO_THINK_GUARD=${NO_THINK_GUARD}" "SPARK_NO_GLOBAL_SAM=${NO_GLOBAL_SAM}"
+  "SPARK_PREFIX_SNAP_POOL_PCT=${SNAPSHOT_POOL_PCT}"
   "SPARK_EXTRA_FLAGS=${EXTRA_FLAGS:-}" "SPARK_REQUEST_LOG=1"
   "LD_LIBRARY_PATH=${CUDA_PATH}/lib64"
 )
@@ -53,6 +54,7 @@ until curl -fsS --max-time 5 "${url}" 2>/dev/null | grep -q '"ready": *true'; do
 done
 after="$(mem_available_bytes)"
 printf 'ready in %ss: took %s, %s available\n' "$(( SECONDS - t0 ))" "$(gib $(( before - after )))" "$(gib "${after}")"
+printf 'conversations up to %s tokens are reused between turns; longer ones are re-read every turn\n' "$(reuse_limit)"
 if [[ "${PROFILE}" == karpo ]]; then
   if (( after >= KARPO_NEED_GIB * GIB )); then printf 'Karpo at 16K fits: cd ../Karpo-Decision-31B-NVFP4-torch && MAX_LENGTH=16384 GPU_CAP_GIB=26 ./start.sh\n'
   else printf 'Karpo at 16K wants %s GiB and its preflight will refuse; see README, "Beside Karpo"\n' "${KARPO_NEED_GIB}"; fi
