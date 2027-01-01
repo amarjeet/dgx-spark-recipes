@@ -65,11 +65,22 @@ Low-memory mode reads prompts 6 to 11% slower than upstream reports for full mem
 | Capacity | 1M context, 2M pool, 8 requests | the `karpo` profile above; `solo` matches upstream |
 | Address | `0.0.0.0:8080` | `127.0.0.1:8020` |
 | Weights | `./models` in the checkout | Hugging Face cache |
-| Source | as tagged | two fixes, in `patches/` |
+| Source | as tagged | four fixes, in `patches/` |
 
 **Fix 1, stream JSON:** v12.0.2 leaves out a closing brace in the last event of every streamed chat reply, so strict JSON clients fail on it. `build.sh` applies the one-character patch and `preflight.sh` checks for it. v12.1.0 and later have this fix.
 
 **Fix 2, reuse of long conversations:** upstream never saves a conversation that needs more than a quarter of the KV pool, and logs nothing. Every turn then reads the whole conversation again. With a 1M pool the limit was 262,144 tokens, and turns at 350K took about 40 s to start. The patch makes the share a setting, `SNAPSHOT_POOL_PCT`, set to 50 here. Upstream's main branch still had the fixed quarter on 2027-01-01.
+
+**Fix 3, request size:** upstream refuses any request over 32 MiB with HTTP 413 and logs nothing. Clients resend every image as base64 on each turn, so a long chat with screenshots gets there far below the context limit. pi then reports a context overflow, compacts, and can fail again. The limit is now `MAX_BODY_MIB`, 128 here, and each refusal is logged. A proxy in front may have its own limit.
+
+**Fix 4, memory of image requests:** upstream's [#82](https://github.com/andginja/spark.cu/pull/82), merged after v12.1.1. Before it, a long request with images could take up to 13.5 GiB and keep it until a restart.
+
+| Image requests, 1M pool, without Karpo | Right | First turn / next turn |
+|---|---|---|
+| 40 MiB, 11 images behind 100K tokens of text | 3/3 | 18.6 s / 0.3 s |
+| 101 MiB, 26 images behind 250K tokens, with a 350K chat running | 3/3 | 54 s / 0.8 s |
+
+Free memory fell by 5.7 GiB in the second test, which includes the pool filling up. Test: `./bench.sh images 40 100000`.
 
 ### Upstream's numbers
 
@@ -138,12 +149,12 @@ The pool takes memory as it fills, not at start.
 
 ## Knobs
 
-`PRESET`, `HOST`, `PORT`, `SERVED_MODEL_NAME` (`nemochonk-nano-95b`), `MAX_SEQ`, `KV_TOKENS`, `MAX_BATCH`, `BITPLANE_INPLACE`, `NEED_GIB`, `NO_VISION`, `NO_THINK_GUARD`, `NO_GLOBAL_SAM`, `SNAPSHOT_POOL_PCT` (50), `CGROUP_MEM_GIB` (24, host side only), `KILL_FLOOR_GIB`, `EXTRA_FLAGS` (passed to the engine). `DRY_RUN=1 ./start.sh` prints the result.
+`PRESET`, `HOST`, `PORT`, `SERVED_MODEL_NAME` (`nemochonk-nano-95b`), `MAX_SEQ`, `KV_TOKENS`, `MAX_BATCH`, `BITPLANE_INPLACE`, `NEED_GIB`, `NO_VISION`, `NO_THINK_GUARD`, `NO_GLOBAL_SAM`, `SNAPSHOT_POOL_PCT` (50), `MAX_BODY_MIB` (128), `CGROUP_MEM_GIB` (24, host side only), `KILL_FLOOR_GIB`, `EXTRA_FLAGS` (passed to the engine). `DRY_RUN=1 ./start.sh` prints the result.
 
 Logs, results and verification stamps are in `~/.local/state/dgx-spark-recipes/NemoChonk-Nano-95B-MXFP4-spark-cu/`.
 
 ## Licences
 
-- **Engine:** spark.cu, MIT. Only the few lines around the patch are copied here.
+- **Engine:** spark.cu, MIT. `patches/0004` is upstream's own change; otherwise only the few lines around each patch are copied here.
 - **Model and EAGLE-3 draft:** Mistral 5 Ecosystem Open-Weight License. A separate licence from Mistral is needed to offer the model as a service, or above 1 billion US dollars of yearly revenue. **DFlash2 draft:** Apache-2.0.
-- **This recipe:** MIT, including the patch.
+- **This recipe:** MIT, including patches 0001 to 0003.

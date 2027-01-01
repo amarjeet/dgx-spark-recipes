@@ -62,6 +62,9 @@ NO_GLOBAL_SAM="${NO_GLOBAL_SAM:-0}"       # 1 stops drafting from other requests
 # Largest share of the KV pool one saved conversation may hold. A longer one is
 # re-read in full every turn. Upstream fixes this at 25 (patches/0002).
 SNAPSHOT_POOL_PCT="${SNAPSHOT_POOL_PCT:-50}"
+# Largest request body. Clients resend every image as base64 on each turn.
+# Upstream fixes this at 32 (patches/0003).
+MAX_BODY_MIB="${MAX_BODY_MIB:-128}"
 
 # --- memory guards -----------------------------------------------------------
 # Karpo's watchdog fires under 9 GiB, so Karpo goes first and this one second.

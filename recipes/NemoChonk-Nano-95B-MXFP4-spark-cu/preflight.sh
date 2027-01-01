@@ -34,6 +34,9 @@ if [[ "${SNAPSHOT_POOL_PCT}" =~ ^[0-9]+$ ]] && (( SNAPSHOT_POOL_PCT >= 1 && SNAP
   ok "reuse between turns: up to $(reuse_limit) tokens"
 else bad "SNAPSHOT_POOL_PCT must be 1 to 100, not ${SNAPSHOT_POOL_PCT}"; fi
 
+if [[ "${MAX_BODY_MIB}" =~ ^[1-9][0-9]*$ ]] && (( MAX_BODY_MIB <= 4096 )); then ok "request bodies: up to ${MAX_BODY_MIB} MiB"
+else bad "MAX_BODY_MIB must be 1 to 4096, not ${MAX_BODY_MIB}"; fi
+
 if pid="$(server_pid)"; then bad "already running (pid ${pid}); ./stop.sh first"; fi
 avail="$(mem_available_bytes)"
 if (( avail >= NEED_GIB * GIB )); then ok "memory: $(gib "${avail}") available, ${NEED_GIB} GiB wanted"

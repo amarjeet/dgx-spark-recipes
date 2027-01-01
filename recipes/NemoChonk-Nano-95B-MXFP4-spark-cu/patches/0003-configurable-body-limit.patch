@@ -1,0 +1,28 @@
+--- a/src/http_server.cpp
++++ b/src/http_server.cpp
+@@ -1736,11 +1736,24 @@
+     }
+ }
+ 
++// SPARK_MAX_BODY_MIB overrides the configured request body limit. Clients resend every image as
++// base64 on each turn, so a long conversation with screenshots outgrows 32 MiB.
++static size_t request_body_limit(size_t configured) {
++    static const long mib = [] {
++        const char* e = std::getenv("SPARK_MAX_BODY_MIB");
++        return e ? std::strtol(e, nullptr, 10) : 0L;
++    }();
++    return (mib > 0 && mib <= 4096) ? static_cast<size_t>(mib) << 20 : configured;
++}
++
+ void HttpServer::handle_client(int client_fd) {
+     HttpRequest req;
+     int read_status = 0;
+-    if (!read_http_request(client_fd, req, cfg_.max_body_bytes, cfg_.read_timeout_ms, &read_status)) {
++    const size_t body_limit = request_body_limit(cfg_.max_body_bytes);
++    if (!read_http_request(client_fd, req, body_limit, cfg_.read_timeout_ms, &read_status)) {
+         if (read_status == 413) {
++            std::fprintf(stderr, "[spark.cu] rejected a request with 413: body over %zu MiB (SPARK_MAX_BODY_MIB)\n",
++                         body_limit >> 20);
+             send_json_error(client_fd, 413, "Payload Too Large", "invalid_request_error",
+                             "request body exceeds max_body_bytes");
+         } else if (read_status == 408) {
